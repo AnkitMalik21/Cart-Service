@@ -1,0 +1,71 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: cart-service
+
+  #Kafka Producer Configuration
+  kafka:
+    bootstrap-servers: kafka:9092
+    producer:
+      #Serialization - convert Java Objects to bytes
+    key-serializer: org.apache.kafka.common.serialization.StringSerializer
+    value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+
+    # IDEMPOTENCY: Ensure exactly-once delivery (no duplicates)
+    # If network fails and producer retries, Kafka detects duplicate and ignores it
+    enable-idempotence: true
+
+    # ACKNOWLEDGMENT: Wait for all replicas to confirm message received
+    # "all" means leader + all in-sync replicas must acknowledge
+    acks: all
+
+    # RETRIES: Automatically retry if send fails (network issues, broker down)
+    retries: 3
+
+    #COMPRESSION: Reduces message sze for faster transfer
+    compression-type: snappy
+
+    #BATCHING: Group multiple message together for efficiency
+    batch-size: 16384
+    linger-ms: 10
+
+    #BUFFER: Memory allocated for unsent messages
+    buffer-memory: 33554432
+
+    #Transactional ID for exactly-once semantics
+    transaction-id-prefix: cart-tx-
+
+    properties:
+      #Maximum time to wait for acknowledgment
+      max.in.flight.requests.per.connection: 5
+      #Enable idempotence at Kafka client level
+      enable.idempotence: true
+
+# Kafka Topic Configuration
+kafka:
+  topic:
+    purchase: cart-purchase-topic
+    purchase-retry: cart-purchase-topic-retry
+    purchase-dlt: cart-purchase-topic-dlt
+
+
+#Logging
+logging:
+  level:
+    com.shop.cart: DEBUG
+    org.springframework.kafka: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+
+#Actuator endpoints for monitoring
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+
+  endpoint:
+    health:
+      show-details:always

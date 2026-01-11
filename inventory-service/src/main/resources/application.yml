@@ -1,0 +1,131 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: inventory-service
+
+  # PostgreSQL Configuration
+  datasource:
+    url: jdbc:postgresql://postgres:5432/shopdb
+    username: shopuser
+    password: shoppass
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+
+  # JPA/Hibernate Configuration
+  jpa:
+    hibernate:
+      ddl-auto: update  # Auto-creates/updates tables
+    show-sql: true
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        use_sql_comments: true
+    open-in-view: false
+
+  # SQL Initialization
+  sql:
+    init:
+      mode: always
+      platform: postgresql
+
+  # Kafka Consumer Configuration
+  kafka:
+    bootstrap-servers: kafka:9092
+    consumer:
+      # Consumer Group - All consumers in same group share partitions
+      # If you want multiple instances to process same messages, use different groups
+      group-id: inventory-consumer-group
+
+      # DESERIALIZERS: Convert bytes back to Java objects
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+
+      # AUTO OFFSET RESET: What to do when no previous offset exists
+      # earliest = Start from beginning of topic
+      # latest = Start from end (skip old messages)
+      auto-offset-reset: earliest
+
+      # MANUAL COMMIT: We'll commit offsets manually after successful processing
+      # This ensures exactly-once processing - if processing fails, message is reprocessed
+      enable-auto-commit: false
+
+      # ISOLATION LEVEL: Only read committed transactions (for exactly-once semantics)
+      isolation-level: read_committed
+
+      # Session timeout - how long before consumer is considered dead
+      session-timeout-ms: 30000
+      heartbeat-interval-ms: 10000
+
+      # Maximum records fetched per poll
+      max-poll-records: 10
+
+      properties:
+        # JSON Deserializer configuration
+        spring.json.trusted.packages: "*"
+        spring.json.type.mapping: purchaseEvent:com.shop.inventory.dto.PurchaseEvent
+
+    # Listener Configuration
+    listener:
+      # ACKNOWLEDGMENT MODE: MANUAL means we control when offset is committed
+      ack-mode: manual
+
+      # CONCURRENCY: Number of consumer threads (should match partition count)
+      concurrency: 3
+
+      # POLL TIMEOUT: How long to wait for messages
+      poll-timeout: 3000
+
+  # Email Configuration (Using Gmail SMTP)
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: your-email@gmail.com  # Replace with actual email
+    password: your-app-password      # Replace with Gmail App Password
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
+# Kafka Topics
+kafka:
+  topic:
+    purchase: cart-purchase-topic
+    purchase-retry: cart-purchase-topic-retry
+    purchase-dlt: cart-purchase-topic-dlt  # Dead Letter Topic
+
+# Email Configuration
+email:
+  from: noreply@shopapp.com
+  enabled: true  # Set to false to disable email sending (will log only)
+
+# Logging
+logging:
+  level:
+    com.shop.inventory: DEBUG
+    org.springframework.kafka: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
